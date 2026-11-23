@@ -1,0 +1,6 @@
+Current version: 1.1.9
+Installer: ../releases/EasyRemind-1.1.9.apk
+Home order: greeting, current/next class, tasks, focus shortcut, Today's Classes.
+Class rows show time on the left and subject, room, instructor on the right.
+Cards apply their supplied layout modifier, including full-width sizing.
+Clock picker and compact Week grid remain available.
