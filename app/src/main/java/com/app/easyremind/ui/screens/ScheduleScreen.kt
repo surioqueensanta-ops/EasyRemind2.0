@@ -1,5 +1,9 @@
 package com.app.easyremind.ui.screens
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.app.easyremind.util.ClassStatus
+import com.app.easyremind.util.classStatus
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.sp
@@ -97,7 +101,8 @@ fun ScheduleScreen(
             Text(
                 text = "Schedule",
                 style = MaterialTheme.typography.headlineSmall,
-                fontSize = 20.sp, lineHeight = 24.sp,
+                fontSize = 22.sp, lineHeight = 28.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -107,7 +112,7 @@ fun ScheduleScreen(
                 TextButton(onClick = onAddClass) { Text("+ Add class") }
             }
             NeoSegmentedToggle(
-                options = listOf("List", "Week"),
+                options = listOf("List", "Grid"),
                 selectedIndex = if (state.gridMode) 1 else 0,
                 onSelect = { index -> onToggleView(index == 1) },
             )
@@ -136,6 +141,7 @@ fun ScheduleScreen(
         if (state.gridMode) {
             WeeklyGrid(
                 classes = state.classes,
+                subjectColors = state.subjectColors,
                 weekStartsOn = state.settings.weekStartsOn,
                 onOpenClass = { previewClassId = it },
             )
@@ -200,7 +206,7 @@ private fun DayList(
                     Text(
                         text = ScheduleMath.dayNames[day.value - 1],
                         style = MaterialTheme.typography.titleSmall,
-                        color = if (day == LocalDate.now().dayOfWeek) MaterialTheme.colorScheme.primary
+                        color = if (day == state.now.dayOfWeek) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -217,10 +223,12 @@ private fun DayList(
             }
             items(
                 items = dayClasses,
-                key = { it.id }
+                key = { "${day.value}-${it.id}" },
             ) { clazz ->
                 ScheduleRowCard(
                     clazz = clazz,
+                    status = classStatus(clazz, day, state.classes, state.now),
+                    color = subjectColor(clazz.subjectName, state.subjectColors),
                     showRoom = state.settings.showRoom,
                     showInstructor = state.settings.showInstructor,
                     onClick = { onOpenClass(clazz.id) },
@@ -259,66 +267,81 @@ fun ScheduleRowCard(
     onClick: () -> Unit,
     showRoom: Boolean = true,
     showInstructor: Boolean = true,
+    status: ClassStatus? = null,
+    color: Color,
 ) {
     NeoCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
-        contentPadding = 14.dp,
+        contentPadding = 0.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.width(70.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(color))
+            Row(
+                Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = ScheduleMath.formatTime(clazz.startMin),
-                    style = MaterialTheme.typography.labelMedium,
+                    ScheduleMath.formatTime(clazz.startMin),
+                    modifier = Modifier.width(72.dp),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                 )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = clazz.subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = listOfNotNull(
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Text(clazz.subjectName, modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        status?.let { ClassStatusBadge(it) }
+                    }
+                    val details = listOfNotNull(
                         clazz.room.takeIf { showRoom && it.isNotBlank() },
                         clazz.instructor.takeIf { showInstructor && it.isNotBlank() },
-                    ).joinToString("  ·  "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = ScheduleMath.formatTimeRange(clazz.startMin, clazz.endMin),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    ).joinToString(" · ")
+                    if (details.isNotBlank()) Text(details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(ScheduleMath.formatTimeRange(clazz.startMin, clazz.endMin),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
 }
 
+@Composable
+private fun ClassStatusBadge(status: ClassStatus) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background.luminance() < 0.5f
+    val background = when (status) {
+        ClassStatus.Ongoing -> if (dark) Color(0xFF204F3E) else Color(0xFFD0F2DF)
+        ClassStatus.UpNext -> colors.primaryContainer
+        else -> colors.surfaceVariant
+    }
+    val foreground = when (status) {
+        ClassStatus.Ongoing -> if (dark) Color(0xFFA8E8C7) else Color(0xFF145C39)
+        ClassStatus.UpNext -> colors.onPrimaryContainer
+        else -> colors.onSurfaceVariant
+    }
+    Text(status.label,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(background)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        color = foreground, fontSize = 10.sp, lineHeight = 12.sp,
+        fontWeight = FontWeight.Medium, maxLines = 1)
+}
 // Grid view
 
-private val subjectPalette = listOf(
-    Color(0xFF7C83F5),
-    Color(0xFF70C9A5),
-    Color(0xFFF2B66D),
-    Color(0xFFA6E3E9),
-    Color(0xFFE8A2B8),
-    Color(0xFFB9BDFB),
-    Color(0xFF8FC3F2),
-    Color(0xFFC99AEB),
-)
-
-private fun subjectColor(subject: String): Color =
-    subjectPalette[subject.hashCode().mod(subjectPalette.size)]
-
+internal fun subjectColor(subject: String, assignments: Map<String, Int>): Color =
+    Color(assignments[com.app.easyremind.util.SubjectColors.key(subject)] ?: 0xFFB9BDFB.toInt())
 @Composable
 private fun WeeklyGrid(
     classes: List<ClassEntity>,
+    subjectColors: Map<String, Int>,
     weekStartsOn: String,
     onOpenClass: (Long) -> Unit,
 ) {
@@ -406,8 +429,8 @@ private fun WeeklyGrid(
                                     val clazz = placement.clazz
                                     val duration = clazz.endMin - clazz.startMin
                                     val laneWidth = dayWidth / placement.lanes
-                                    val color = subjectColor(clazz.subjectName)
-                                    val ink = if (color.luminance() < 0.45f) Color.White else Color(0xFF17213C)
+                                    val color = subjectColor(clazz.subjectName, subjectColors)
+                                    val ink = if (color.luminance() < 0.179f) Color.White else Color(0xFF17213C)
                                     Column(Modifier.offset(
                                         x = dayWidth * index + laneWidth * placement.lane + 2.dp,
                                         y = hourHeight * ((clazz.startMin - startHour * 60) / 60f) + 1.dp)

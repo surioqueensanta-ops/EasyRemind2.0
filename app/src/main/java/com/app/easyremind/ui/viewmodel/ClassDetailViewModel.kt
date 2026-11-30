@@ -37,12 +37,24 @@ class ClassDetailViewModel(app: Application, classId: Long) : AndroidViewModel(a
         }
     }
 
-    fun delete(id: Long) {
+    private var deleting = false
+
+    fun delete(clazz: ClassEntity, onDeleted: (ClassEntity) -> Unit, onError: (String) -> Unit) {
+        if (deleting) return
+        deleting = true
         viewModelScope.launch {
-            repository.deleteClass(id)
+            try {
+                repository.deleteClass(clazz.id)
+                onDeleted(clazz)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                onError(error.message ?: "Could not delete this class.")
+            } finally {
+                deleting = false
+            }
         }
     }
-
     companion object {
         fun factory(classId: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer {

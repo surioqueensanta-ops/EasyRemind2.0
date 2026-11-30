@@ -8,6 +8,8 @@ import com.app.easyremind.reminder.ReminderScheduler
 
 class AppContainer(application: Application) {
 
+    val subjectColors = com.app.easyremind.data.SubjectColorStore(application)
+
     val database: AppDatabase by lazy { AppDatabase.get(application) }
 
     val notifier: Notifier by lazy { Notifier(application) }

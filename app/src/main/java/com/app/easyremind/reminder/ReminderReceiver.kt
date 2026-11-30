@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.app.easyremind.data.AppDatabase
+import com.app.easyremind.util.ScheduleMath
+import com.app.easyremind.util.Validation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -26,9 +28,17 @@ class ReminderReceiver : BroadcastReceiver() {
                 val now = LocalDateTime.now()
                 if (clazz == null || !clazz.isEnabled) return@launch
 
+                val scheduler = ReminderScheduler(context.applicationContext)
+                if (db.settingsDao().get()?.notificationsEnabled == false) {
+                    scheduler.cancelClass(classId)
+                    return@launch
+                }
+                if (!Validation.validTimeRange(clazz.startMin, clazz.endMin)) return@launch
+                scheduler.rescheduleClass(clazz, now)
                 val occurrence = LocalDate.ofEpochDay(
                     intent.getLongExtra(ReminderScheduler.EXTRA_OCCURRENCE_DAY, now.toLocalDate().toEpochDay())
                 )
+                if (!ScheduleMath.hasDay(clazz.daysBitmask, occurrence.dayOfWeek)) return@launch
                 val end = occurrence.atTime(clazz.endMin / 60, clazz.endMin % 60)
                 if (now.isAfter(end)) return@launch
 
@@ -36,7 +46,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val minutesUntil = ChronoUnit.MINUTES.between(now, start)
 
                 Notifier(context).showClassReminder(clazz, minutesUntil)
-                ReminderScheduler(context.applicationContext).rescheduleClass(clazz)
+
             } finally {
                 pendingResult.finish()
             }

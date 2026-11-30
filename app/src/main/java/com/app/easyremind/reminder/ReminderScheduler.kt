@@ -8,6 +8,8 @@ import android.os.Build
 import androidx.core.content.getSystemService
 import com.app.easyremind.data.ClassEntity
 import com.app.easyremind.util.ScheduleMath
+import com.app.easyremind.util.ReminderMath
+import com.app.easyremind.util.Validation
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -17,18 +19,13 @@ class ReminderScheduler(private val appContext: Context) {
     private val alarmManager: AlarmManager? = appContext.getSystemService()
 
     fun rescheduleClass(clazz: ClassEntity, fromNow: LocalDateTime = LocalDateTime.now()) {
-        if (!clazz.isEnabled) {
-            cancelClass(clazz.id)
-            return
-        }
+        cancelClass(clazz.id)
+        if (!clazz.isEnabled || !Validation.validTimeRange(clazz.startMin, clazz.endMin) ||
+            !Validation.validReminder(clazz.reminderMinutes)) return
         for (day in ScheduleMath.daySetOf(clazz.daysBitmask)) {
-            val occurrence = ScheduleMath.nextOccurrence(fromNow, day, clazz.startMin)
-            val occurrenceLdt = occurrence.atTime(clazz.startMin / 60, clazz.startMin % 60)
-            if (occurrenceLdt.isBefore(fromNow)) continue
-            val reminderLocal = occurrenceLdt.minusMinutes(clazz.reminderMinutes.toLong())
-            if (reminderLocal.isAfter(fromNow) && clazz.reminderMinutes >= 0) {
-                setReminder(clazz, day, occurrence.toEpochDay(), reminderLocal)
-            }
+            val start = ReminderMath.nextStart(fromNow, day, clazz.startMin, clazz.reminderMinutes)
+            setReminder(clazz, day, start.toLocalDate().toEpochDay(),
+                start.minusMinutes(clazz.reminderMinutes.toLong()))
         }
     }
 

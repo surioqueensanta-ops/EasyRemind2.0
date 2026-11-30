@@ -19,6 +19,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.app.easyremind.data.ClassEntity
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,9 +103,13 @@ private val topLevel = setOf(
 @Composable
 fun EasyRemindRoot() {
     val navController = rememberNavController()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val repository = (LocalContext.current.applicationContext as EasyRemindApp).container.repository
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             BottomNav(
@@ -113,6 +125,26 @@ fun EasyRemindRoot() {
     ) { innerPadding ->
         AppNavHost(
             navController = navController,
+            onClassDeleted = { deleted ->
+                scope.launch {
+                    val result = snackbar.showSnackbar(
+                        message = "${deleted.subjectName} deleted",
+                        actionLabel = "Undo",
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        try {
+                            val restored = repository.restoreClass(deleted)
+                            snackbar.showSnackbar(if (restored) "Class restored" else "Could not restore: this class ID is already in use.")
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            snackbar.showSnackbar(error.message ?: "Could not restore this class.")
+                        }
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -194,6 +226,7 @@ private fun AddClassFab(onClick: () -> Unit) {
 @Composable
 private fun AppNavHost(
     navController: NavHostController,
+    onClassDeleted: (ClassEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val app = LocalContext.current.applicationContext as EasyRemindApp
@@ -305,7 +338,10 @@ private fun AppNavHost(
                 onEdit = { id ->
                     navController.navigate(Routes.classEditor(id))
                 },
-                onDeleted = { navController.popBackStack() },
+                onDeleted = { deleted ->
+                    navController.popBackStack()
+                    onClassDeleted(deleted)
+                },
             )
         }
 

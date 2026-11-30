@@ -42,7 +42,7 @@ fun ClassDetailsScreen(
     viewModel: ClassDetailViewModel,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
-    onDeleted: () -> Unit,
+    onDeleted: (ClassEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val clazz by viewModel.classState.collectAsStateWithLifecycle()
@@ -171,8 +171,10 @@ fun ClassDetailsScreen(
             subject = target?.subjectName.orEmpty(),
             onConfirm = {
                 showDelete = false
-                target?.let { viewModel.delete(it.id) }
-                onDeleted()
+                target?.let {
+                    viewModel.delete(it, onDeleted = onDeleted, onError = { message -> toggleError = message })
+                }
+
             },
             onDismiss = { showDelete = false },
         )
@@ -180,7 +182,7 @@ fun ClassDetailsScreen(
 
     toggleError?.let { message ->
         NeoMessageDialog(
-            title = "Could not update",
+            title = "Could not complete action",
             message = message,
             confirmText = "OK",
             onConfirm = { toggleError = null },

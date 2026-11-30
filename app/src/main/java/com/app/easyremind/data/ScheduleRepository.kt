@@ -1,8 +1,10 @@
 package com.app.easyremind.data
 
+import androidx.room.withTransaction
 import com.app.easyremind.reminder.ReminderScheduler
 import com.app.easyremind.util.ScheduleMath
 import com.app.easyremind.util.Validation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 import org.json.JSONException
@@ -57,8 +59,8 @@ class ScheduleRepository(
         if (clazz.room.length > Validation.MAX_ROOM) {
             return SaveResult.Failed("Room must be under ${Validation.MAX_ROOM} characters.")
         }
-        if (clazz.daysBitmask == 0) return SaveResult.Failed("Select at least one day.")
-        if (clazz.endMin <= clazz.startMin) {
+        if (clazz.daysBitmask !in 1..127) return SaveResult.Failed("Select at least one day.")
+        if (!Validation.validTimeRange(clazz.startMin, clazz.endMin)) {
             return SaveResult.Failed("End time must be later than start time.")
         }
         if (!Validation.validReminder(clazz.reminderMinutes)) {
@@ -80,29 +82,41 @@ class ScheduleRepository(
         )
         if (isNew) {
             val savedId = db.classDao().insert(updated.copy(id = 0L))
-            reminderScheduler.rescheduleClass(updated.copy(id = savedId))
+            scheduleClass(updated.copy(id = savedId))
         } else {
             db.classDao().update(updated)
-            reminderScheduler.rescheduleClass(updated)
+            scheduleClass(updated)
         }
         return SaveResult.Ok
     }
 
     suspend fun deleteClass(id: Long) {
-        reminderScheduler.cancelClass(id)
         db.classDao().deleteById(id)
+        reminderScheduler.cancelClass(id)
     }
 
+    suspend fun restoreClass(clazz: ClassEntity): Boolean {
+        if (!db.classDao().restoreDeleted(clazz)) return false
+        if (getSettings().notificationsEnabled) {
+            reminderScheduler.rescheduleClass(clazz)
+        }
+        return true
+    }
     suspend fun setEnabled(clazz: ClassEntity, enabled: Boolean) {
         val updated = clazz.copy(isEnabled = enabled, updatedAt = System.currentTimeMillis())
         db.classDao().update(updated)
-        reminderScheduler.rescheduleClass(updated)
+        scheduleClass(updated)
+    }
+
+    private suspend fun scheduleClass(clazz: ClassEntity) {
+        if (getSettings().notificationsEnabled) reminderScheduler.rescheduleClass(clazz)
+        else reminderScheduler.cancelClass(clazz.id)
     }
 
     suspend fun rescheduleAll() {
         reminderScheduler.cancelClass(-1L) // Cancel alarms from the legacy Add sentinel.
         for (clazz in db.classDao().getAll()) {
-            reminderScheduler.rescheduleClass(clazz)
+            scheduleClass(clazz)
         }
     }
 
@@ -150,6 +164,9 @@ class ScheduleRepository(
             if (root.optString("app") != "EasyRemind" || !root.has("classes")) {
                 return ImportResult.Error("This doesn't look like an Easy Remind backup file.")
             }
+            if (root.optInt("formatVersion", 1) != FORMAT_VERSION) {
+                return ImportResult.Error("This backup format is not supported.")
+            }
             val classesJson = root.getJSONArray("classes")
             val imported = mutableListOf<ClassEntity>()
             for (i in 0 until classesJson.length()) {
@@ -165,10 +182,15 @@ class ScheduleRepository(
                 if (subject.isEmpty()) {
                     return ImportResult.Error("Class ${i + 1} is missing a subject.")
                 }
+                if (subject.length > Validation.MAX_SUBJECT ||
+                    obj.optString("instructor", "").length > Validation.MAX_INSTRUCTOR ||
+                    obj.optString("room", "").length > Validation.MAX_ROOM) {
+                    return ImportResult.Error("Class ${i + 1} contains text that is too long.")
+                }
                 if (days.isEmpty()) {
                     return ImportResult.Error("Class \"$subject\" has no days selected.")
                 }
-                if (startMin < 0 || endMin <= startMin) {
+                if (!Validation.validTimeRange(startMin, endMin)) {
                     return ImportResult.Error("Class \"$subject\" has an invalid time range.")
                 }
                 imported += ClassEntity(
@@ -184,17 +206,23 @@ class ScheduleRepository(
                 )
             }
 
-            db.classDao().clearAll()
-            for (c in imported) {
-                db.classDao().insert(c)
+            val previous = db.classDao().getAll()
+            db.withTransaction {
+                db.classDao().clearAll()
+                for (c in imported) db.classDao().insert(c)
+                root.optJSONObject("settings")?.let { json ->
+                    settingsToEntity(json)?.let { entity -> settingsDao.upsert(entity) }
+                }
             }
-            root.optJSONObject("settings")?.let { json ->
-                settingsToEntity(json)?.let { entity -> settingsDao.upsert(entity) }
-            }
+            previous.forEach { reminderScheduler.cancelClass(it.id) }
             rescheduleAll()
             ImportResult.Success(imported.size)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: JSONException) {
             ImportResult.Error("The backup file could not be read: ${e.message ?: "invalid JSON"}")
+        } catch (_: Exception) {
+            ImportResult.Error("Could not finish importing the backup. Check your schedule before trying again.")
         }
     }
 

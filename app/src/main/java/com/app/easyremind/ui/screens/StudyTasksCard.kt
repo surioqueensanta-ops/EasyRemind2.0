@@ -2,6 +2,11 @@ package com.app.easyremind.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -15,7 +20,7 @@ import com.app.easyremind.data.ClassEntity
 import com.app.easyremind.data.StudyStore
 import com.app.easyremind.data.StudyTask
 import com.app.easyremind.ui.components.NeoCard
-import com.app.easyremind.ui.components.NeoDropdown
+
 import java.time.LocalDate
 
 @Composable
@@ -25,15 +30,40 @@ fun StudyTasksCard(classes: List<ClassEntity>) {
     var tasks by remember { mutableStateOf(store.tasks()) }
     var adding by remember { mutableStateOf(false) }
     var showCompleted by remember { mutableStateOf(false) }
-    NeoCard(Modifier.fillMaxWidth()) {
+    val compact = tasks.none { !it.done } && !showCompleted
+    val completedCount = tasks.count { it.done }
+    NeoCard(Modifier.fillMaxWidth(), contentPadding = if (compact) 12.dp else 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Upcoming tasks", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { adding = true }) { Text("+ Add") }
+            TextButton(onClick = { adding = true }) { Text("+ Add Task") }
         }
-        Text("Assignments and exams · stored on this device", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val visible = tasks.filter { showCompleted || !it.done }.sortedWith(compareBy<StudyTask> { it.done }.thenBy { it.due })
-        if (visible.isEmpty()) Text("No pending tasks. Add your next deadline.", modifier = Modifier.padding(vertical = 16.dp))
+        if (!compact) {
+            Text("Assignments and exams · stored on this device",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val visible = tasks.filter { showCompleted || !it.done }
+            .sortedWith(compareBy<StudyTask> { it.done }.thenBy { it.due })
+        if (visible.isEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No pending tasks. You're all caught up.",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (completedCount > 0) {
+                    TextButton(onClick = { showCompleted = true }) {
+                        Text("Completed ($completedCount)", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
         visible.forEach { task ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = task.done, onCheckedChange = { done ->
@@ -49,7 +79,7 @@ fun StudyTasksCard(classes: List<ClassEntity>) {
                 }
             }
         }
-        if (tasks.any { it.done }) TextButton(onClick = { showCompleted = !showCompleted }) {
+        if (!compact && completedCount > 0) TextButton(onClick = { showCompleted = !showCompleted }) {
             Text(if (showCompleted) "Hide completed" else "Show completed (${tasks.count { it.done }})")
         }
     }
@@ -60,13 +90,15 @@ fun StudyTasksCard(classes: List<ClassEntity>) {
         var kind by remember { mutableStateOf("Assignment") }
         var priority by remember { mutableStateOf("Normal") }
         var due by remember { mutableStateOf(LocalDate.now().plusDays(1)) }
-        AlertDialog(onDismissRequest = { adding = false }, title = { Text("Add a task") }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(title, { title = it.take(120) }, label = { Text("Task title") }, singleLine = true)
+        AlertDialog(onDismissRequest = { adding = false }, containerColor = MaterialTheme.colorScheme.surface, title = { Text("Add Task", style = MaterialTheme.typography.titleLarge) }, text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it.take(120) }, label = { Text("Task title") },
+                    placeholder = { Text("e.g. Finish networking activity") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
                 val subjects = listOf("General") + classes.map { it.subjectName }.distinct()
-                NeoDropdown("Subject", subject, subjects, { subject = subjects[it] })
-                NeoDropdown("Type", kind, listOf("Assignment", "Exam"), { kind = listOf("Assignment", "Exam")[it] })
-                NeoDropdown("Priority", priority, listOf("Normal", "High"), { priority = listOf("Normal", "High")[it] })
+                TaskSubjectSelector(subject, subjects, onSelect = { subject = it })
+                TaskChoiceChips("Type", listOf("Assignment", "Exam"), kind, onSelect = { kind = it })
+                TaskChoiceChips("Priority", listOf("Normal", "High"), priority, onSelect = { priority = it })
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(remind, { remind = it })
                     Text("Remind around 9 AM on the due date", style = MaterialTheme.typography.bodySmall)
@@ -87,3 +119,69 @@ fun StudyTasksCard(classes: List<ClassEntity>) {
 }
 
 
+
+@Composable
+private fun TaskChoiceChips(
+    label: String,
+    choices: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+) {
+    Column {
+        Text(label, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { choice ->
+                FilterChip(
+                    selected = choice == selected,
+                    onClick = { onSelect(choice) },
+                    label = { Text(choice, style = MaterialTheme.typography.labelLarge) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskSubjectSelector(
+    selected: String,
+    subjects: List<String>,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        Text("Subject", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val menuWidth = maxWidth
+            OutlinedButton(
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(selected, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose subject")
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.width(menuWidth).heightIn(max = 220.dp),
+            ) {
+                subjects.forEach { subject ->
+                    DropdownMenuItem(
+                        text = { Text(subject, style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        onClick = {
+                            onSelect(subject)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

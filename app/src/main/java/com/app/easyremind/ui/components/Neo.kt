@@ -110,7 +110,7 @@ fun NeoButton(
             text = text,
             color = contentColor.copy(alpha = if (enabled) 1f else 0.5f),
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
         )
     }
 }

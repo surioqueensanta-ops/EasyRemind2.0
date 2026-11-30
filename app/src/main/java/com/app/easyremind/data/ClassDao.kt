@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -26,6 +27,13 @@ interface ClassDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(cl: ClassEntity): Long
 
+    // Restore the original row without replacing a class that now owns its ID.
+    @Transaction
+    suspend fun restoreDeleted(clazz: ClassEntity): Boolean {
+        if (getById(clazz.id) != null) return false
+        insert(clazz)
+        return true
+    }
     @Update
     suspend fun update(cl: ClassEntity)
 

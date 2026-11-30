@@ -64,4 +64,30 @@ class ClassPersistenceTest {
         assertEquals(2, dao.getAll().size)
         assertEquals("Legacy science", dao.getById(repaired.id)?.subjectName)
     }
+    @Test fun undoRestoresAllFieldsAndKeepsOtherClasses() = runBlocking {
+        val dao = db.classDao()
+        val original = form("Science", 480).toEntity().copy(
+            room = "Lab 2", instructor = "Ms Reyes", reminderMinutes = 30, isEnabled = false)
+        val id = dao.insert(original)
+        val saved = dao.getById(id)!!
+        val otherId = dao.insert(form("Networking", 600).toEntity())
+        dao.deleteById(id)
+        assertNull(dao.getById(id))
+        assertTrue(dao.restoreDeleted(saved))
+        assertEquals(saved, dao.getById(id))
+        assertEquals("Networking", dao.getById(otherId)?.subjectName)
+        assertEquals(2, dao.getAll().size)
+    }
+
+    @Test fun repeatedUndoCannotOverwriteAnExistingRow() = runBlocking {
+        val dao = db.classDao()
+        val id = dao.insert(form("Science", 480).toEntity())
+        val saved = dao.getById(id)!!
+        dao.deleteById(id)
+        assertTrue(dao.restoreDeleted(saved))
+        dao.update(saved.copy(subjectName = "Edited after restore"))
+        assertFalse(dao.restoreDeleted(saved))
+        assertEquals("Edited after restore", dao.getById(id)?.subjectName)
+        assertEquals(1, dao.getAll().size)
+    }
 }

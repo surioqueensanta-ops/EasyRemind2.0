@@ -25,6 +25,8 @@ data class ClassFormState(
     val endMin: Int = -1,
     val reminderMinutes: Int = 15,
     val loaded: Boolean = false,
+    val isEnabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
 ) {
     val startSet: Boolean get() = startMin >= 0
     val endSet: Boolean get() = endMin >= 0
@@ -52,6 +54,8 @@ class ClassEditorViewModel(app: Application, classId: Long) : AndroidViewModel(a
                     endMin = savedClass.endMin,
                     reminderMinutes = savedClass.reminderMinutes,
                     loaded = true,
+                    isEnabled = savedClass.isEnabled,
+                    createdAt = savedClass.createdAt,
                 )
             }
         } else {
@@ -110,7 +114,8 @@ internal fun ClassFormState.toEntity(): ClassEntity = ClassEntity(
     startMin = startMin,
     endMin = endMin,
     reminderMinutes = reminderMinutes,
-    isEnabled = true,
+    isEnabled = isEnabled,
+    createdAt = createdAt,
 )
 
 // Keep the selected days and suggest the next one-hour slot.

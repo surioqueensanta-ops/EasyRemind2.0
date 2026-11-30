@@ -46,6 +46,7 @@ import com.app.easyremind.ui.components.NeoMessageDialog
 import com.app.easyremind.ui.components.NeoTimeField
 import com.app.easyremind.ui.viewmodel.ClassEditorViewModel
 import com.app.easyremind.util.ScheduleMath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val reminderLabels = listOf(
@@ -72,28 +73,23 @@ fun ClassEditorScreen(
     var endPicker by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
-    var savedMessage by rememberSaveable { mutableStateOf<String?>(null) }
-
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var conflict by remember { mutableStateOf<List<ClassEntity>?>(null) }
 
-    fun saveClass(addAnother: Boolean) {
+    fun saveClass() {
         if (saving || !form.loaded) return
         saving = true
         scope.launch {
             try {
                 when (val result = viewModel.save()) {
-                    ScheduleRepository.SaveResult.Ok -> {
-                        if (addAnother) {
-                            savedMessage = form.subjectName + " saved. Suggested time is editable."
-                            viewModel.prepareNext()
-                        } else {
-                            onSaved()
-                        }
-                    }
+                    ScheduleRepository.SaveResult.Ok -> onSaved()
                     is ScheduleRepository.SaveResult.Failed -> errorMessage = result.message
                     is ScheduleRepository.SaveResult.Conflict -> conflict = result.conflicts
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                errorMessage = "Could not save the class. Please try again."
             } finally {
                 saving = false
             }
@@ -159,9 +155,6 @@ fun ClassEditorScreen(
                 onToggle = viewModel::toggleDay,
             )
 
-            savedMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary)
-            }
             NeoTimeField(
                 label = "Start Time",
                 value = if (form.startSet) ScheduleMath.formatTime(form.startMin) else "",
@@ -181,18 +174,11 @@ fun ClassEditorScreen(
                 onSelect = { index -> viewModel.setReminder(reminderLabels[index].second) },
             )
 
-            if (form.isNew) {
-                NeoButton(
-                    text = if (saving) "Saving..." else "Save & Add Another",
-                    enabled = form.loaded && !saving,
-                    onClick = { saveClass(addAnother = true) },
-                )
-            }
             Spacer(Modifier.height(4.dp))
             NeoButton(
                 text = if (form.isNew) "Save Class" else "Save Changes",
                 enabled = form.loaded && !saving,
-                onClick = { saveClass(addAnother = false) },
+                onClick = { saveClass() },
             )
             Spacer(Modifier.height(32.dp))
         }

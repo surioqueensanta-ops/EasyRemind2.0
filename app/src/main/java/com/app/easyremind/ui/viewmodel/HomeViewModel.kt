@@ -15,6 +15,7 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 data class HomeUiState(
+    val subjectColors: Map<String, Int> = emptyMap(),
     val classes: List<ClassEntity> = emptyList(),
     val settings: SettingsEntity = SettingsEntity(),
     val next: ScheduleMath.NextClass = ScheduleMath.NextClass.NoClasses,
@@ -39,6 +40,7 @@ data class HomeUiState(
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repository = app.container().repository
+    private val colorStore = app.container().subjectColors
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState = _uiState.asStateFlow()
@@ -46,7 +48,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             repository.classesFlow.collect { classes ->
-                _uiState.value = _uiState.value.copy(classes = classes, next = ScheduleMath.nextClass(classes, _uiState.value.today))
+                _uiState.value = _uiState.value.copy(classes = classes, subjectColors = colorStore.assign(classes.map { it.subjectName }), next = ScheduleMath.nextClass(classes, _uiState.value.today))
             }
         }
         viewModelScope.launch {

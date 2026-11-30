@@ -36,6 +36,7 @@ import com.app.easyremind.ui.components.NeoIconButton
 import com.app.easyremind.ui.components.EmptyState
 import com.app.easyremind.ui.viewmodel.HomeUiState
 import com.app.easyremind.util.ScheduleMath
+import com.app.easyremind.util.classStatus
 import java.time.LocalDate
 
 @Composable
@@ -108,7 +109,6 @@ fun HomeScreen(
                     },
                 )
             }
-            item(key = "empty_tasks") { StudyTasksCard(state.classes) }
             item(key = "empty_focus") { NeoButton("Start a focus session", onOpenFocus) }
             return@LazyColumn
         }
@@ -123,8 +123,6 @@ fun HomeScreen(
                 onOpenSchedule = onOpenSchedule,
             )
         }
-
-        item(key = "study_tasks") { StudyTasksCard(state.classes) }
         item(key = "focus_shortcut") {
             NeoButton(text = "Start a focus session", onClick = onOpenFocus)
         }
@@ -149,9 +147,12 @@ fun HomeScreen(
                 items = state.todaysClasses,
                 key = { it.id }
             ) { clazz ->
-                CompactClassCard(
+                ScheduleRowCard(
                     clazz = clazz,
-                    nowMin = state.nowMin,
+                    status = classStatus(clazz, state.today.dayOfWeek, state.classes, state.today),
+                    color = subjectColor(clazz.subjectName, state.subjectColors),
+                    showRoom = state.settings.showRoom,
+                    showInstructor = state.settings.showInstructor,
                     onClick = { onOpenClass(clazz.id) },
                 )
             }
@@ -267,45 +268,6 @@ private fun EmptyHero(title: String, subtitle: String, onClick: () -> Unit) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun CompactClassCard(
-    clazz: ClassEntity,
-    nowMin: Int,
-    onClick: () -> Unit,
-) {
-    val isActive = clazz.startMin <= nowMin && nowMin < clazz.endMin
-    val accent = if (isActive) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.onSurfaceVariant
-    NeoCard(modifier = Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(modifier = Modifier.width(72.dp)) {
-                Text(
-                    text = ScheduleMath.formatTime(clazz.startMin),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = clazz.subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = listOfNotNull(
-                        clazz.room.takeIf { it.isNotBlank() },
-                        clazz.instructor.takeIf { it.isNotBlank() },
-                    ).joinToString("  ·  "),
-                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

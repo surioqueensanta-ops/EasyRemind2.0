@@ -54,6 +54,7 @@ import com.app.easyremind.ui.components.NeoMessageDialog
 import com.app.easyremind.ui.components.NeoCard
 import com.app.easyremind.ui.components.NeoSettingsCard
 import com.app.easyremind.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,14 +81,17 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val json = viewModel.exportJson()
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                try {
+                    val json = viewModel.exportJson()
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: error("Could not open the destination file")
+                    stream.use { out ->
                         out.write(json.toByteArray(Charsets.UTF_8))
                     }
-                }.onSuccess {
                     show("Schedule exported successfully.")
-                }.onFailure {
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
                     show("Could not export the schedule.")
                 }
             }

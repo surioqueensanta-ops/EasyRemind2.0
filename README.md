@@ -22,15 +22,15 @@ Use Android Studio's bundled JDK for Gradle.
 - app/src/main/java/com/app/easyremind/util: time and timetable calculations
 - app/src/test: unit tests
 - app/src/androidTest: device tests
-- releases: APK installers and older builds
+- releases: saved APK installers (build a fresh APK for current source changes)
 - backups: exported schedule data
 - docs: maintenance notes
 
 ## Current behavior
 
 Start and End Time open the clock picker with AM/PM.
-Save & Add Another creates a separate class and suggests the next time slot.
-The Week view displays each class as one continuous block and supports
+Save Class saves the entry and returns to the schedule.
+The Grid view displays each class as one continuous block and supports
 five-day and seven-day layouts.
 
 Notification permission must be enabled for class reminders.
