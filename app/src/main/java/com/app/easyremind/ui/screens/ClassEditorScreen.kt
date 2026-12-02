@@ -40,17 +40,20 @@ import com.app.easyremind.data.ScheduleRepository
 import com.app.easyremind.ui.components.NeoButton
 import com.app.easyremind.ui.components.NeoConflictDialog
 import com.app.easyremind.ui.components.NeoDaySelector
-import com.app.easyremind.ui.components.NeoDropdown
+import com.app.easyremind.ui.components.ReminderDropdown
 import com.app.easyremind.ui.components.NeoLabeledField
 import com.app.easyremind.ui.components.NeoMessageDialog
 import com.app.easyremind.ui.components.NeoTimeField
 import com.app.easyremind.ui.viewmodel.ClassEditorViewModel
 import com.app.easyremind.util.ScheduleMath
+import com.app.easyremind.util.Validation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private val reminderLabels = listOf(
     "At class start" to 0,
+    "1 minute before" to 1,
+    "2 minutes before" to 2,
     "5 minutes before" to 5,
     "10 minutes before" to 10,
     "15 minutes before" to 15,
@@ -78,6 +81,12 @@ fun ClassEditorScreen(
 
     fun saveClass() {
         if (saving || !form.loaded) return
+        val errors = Validation.validate(form.subjectName, form.instructor, form.room,
+            form.selectedDays.isNotEmpty(), form.startMin, form.endMin, form.startSet, form.endSet)
+        if (errors.isNotEmpty()) {
+            errorMessage = errors.joinToString("\n") { Validation.humanMessage(it) }
+            return
+        }
         saving = true
         scope.launch {
             try {
@@ -129,8 +138,10 @@ fun ClassEditorScreen(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Text("* Required fields: subject, days, start and end time",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             NeoLabeledField(
-                label = "Subject",
+                label = "Subject *",
                 value = form.subjectName,
                 onValueChange = viewModel::onSubjectChange,
                 placeholder = "e.g. Mobile Application Development",
@@ -144,7 +155,7 @@ fun ClassEditorScreen(
             )
 
             NeoLabeledField(
-                label = "Room",
+                label = "Room (optional)",
                 value = form.room,
                 onValueChange = viewModel::onRoomChange,
                 placeholder = "e.g. Room 204",
@@ -156,18 +167,18 @@ fun ClassEditorScreen(
             )
 
             NeoTimeField(
-                label = "Start Time",
+                label = "Start Time *",
                 value = if (form.startSet) ScheduleMath.formatTime(form.startMin) else "",
                 onClick = { startPicker = true },
             )
             NeoTimeField(
-                label = "End Time",
+                label = "End Time *",
                 value = if (form.endSet) ScheduleMath.formatTime(form.endMin) else "",
                 onClick = { endPicker = true },
             )
             val reminderIndex = reminderLabels.indexOfFirst { it.second == form.reminderMinutes }
                 .coerceAtLeast(0)
-            NeoDropdown(
+            ReminderDropdown(
                 label = "Reminder",
                 value = reminderLabels[reminderIndex].first,
                 options = reminderLabels.map { it.first },

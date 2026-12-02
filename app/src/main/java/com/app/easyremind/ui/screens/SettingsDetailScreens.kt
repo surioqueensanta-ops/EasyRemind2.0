@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.app.easyremind.ui.components.AppLogo
 import com.app.easyremind.ui.components.NeoCard
+import com.app.easyremind.ui.components.ReminderDropdown
 import com.app.easyremind.ui.components.NeoDropdown
 import com.app.easyremind.ui.components.NeoSegmentedToggle
 import com.app.easyremind.ui.components.NeoSwitchRow
@@ -54,6 +54,8 @@ fun NotificationSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit)
         NeoCard(Modifier.fillMaxWidth()) {
             val options = listOf(
                 "At class start" to 0,
+                "1 minute before" to 1,
+                "2 minutes before" to 2,
                 "5 minutes before" to 5,
                 "10 minutes before" to 10,
                 "15 minutes before" to 15,
@@ -61,7 +63,7 @@ fun NotificationSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit)
                 "1 hour before" to 60,
             )
             val index = options.indexOfFirst { it.second == s.defaultReminderMinutes }.coerceAtLeast(0)
-            NeoDropdown(
+            ReminderDropdown(
                 label = "Default Reminder",
                 value = options[index].first,
                 options = options.map { it.first },
@@ -277,83 +279,5 @@ private fun ThemeOption(label: String, selected: Boolean, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
-    }
-}
-
-// About
-
-@Composable
-fun AboutScreen(onBack: () -> Unit) {
-    val appContext = LocalContext.current
-    val versionName = appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Text(
-                text = "About",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(48.dp))
-            AppLogo(size = 96.dp)
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = "Easy Remind",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Version $versionName",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "A simple class schedule and reminder app for students.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "Set your schedule once.\nEasy Remind handles the rest.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(32.dp))
-            Text(
-                text = "Made for students.\nBuilt for focus.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-            )
-        }
     }
 }

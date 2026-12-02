@@ -17,7 +17,7 @@ object Validation {
         data object SameTime : FieldError
     }
 
-    private val reminderOptions = listOf(0, 5, 10, 15, 30, 60)
+    private val reminderOptions = listOf(0, 1, 2, 5, 10, 15, 30, 60)
 
     fun validTimeRange(startMin: Int, endMin: Int): Boolean =
         startMin in 0..1439 && endMin in 0..1439 && endMin > startMin

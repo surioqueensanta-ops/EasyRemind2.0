@@ -39,4 +39,13 @@ class ReminderMathTest {
         assertEquals(123L, entity.createdAt)
         assertEquals(5L, entity.id)
     }
+    @Test fun shortRemindersAreAcceptedAndPreservedForBackups() {
+        for (minutes in listOf(1, 2)) {
+            assertTrue(Validation.validReminder(minutes))
+            assertEquals(minutes, Validation.clampReminder(minutes))
+            val start = ReminderMath.nextStart(monday, DayOfWeek.MONDAY, 420, minutes)
+            assertEquals(monday.withHour(7).minusMinutes(minutes.toLong()), start.minusMinutes(minutes.toLong()))
+        }
+        assertFalse(Validation.validReminder(3))
+    }
 }

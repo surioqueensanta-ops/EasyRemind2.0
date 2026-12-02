@@ -14,11 +14,11 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-class ReminderScheduler(private val appContext: Context) {
+class ReminderScheduler(private val appContext: Context) : ClassReminderScheduler {
 
     private val alarmManager: AlarmManager? = appContext.getSystemService()
 
-    fun rescheduleClass(clazz: ClassEntity, fromNow: LocalDateTime = LocalDateTime.now()) {
+    override fun rescheduleClass(clazz: ClassEntity, fromNow: LocalDateTime) {
         cancelClass(clazz.id)
         if (!clazz.isEnabled || !Validation.validTimeRange(clazz.startMin, clazz.endMin) ||
             !Validation.validReminder(clazz.reminderMinutes)) return
@@ -29,7 +29,7 @@ class ReminderScheduler(private val appContext: Context) {
         }
     }
 
-    fun cancelClass(classId: Long) {
+    override fun cancelClass(classId: Long) {
         for (day in DayOfWeek.entries) {
             val pi = reminderPendingIntent(classId, day, cancelOnly = true)
             alarmManager?.cancel(pi)

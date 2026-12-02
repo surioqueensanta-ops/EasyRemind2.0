@@ -1,7 +1,7 @@
 package com.app.easyremind.data
 
 import androidx.room.withTransaction
-import com.app.easyremind.reminder.ReminderScheduler
+import com.app.easyremind.reminder.ClassReminderScheduler
 import com.app.easyremind.util.ScheduleMath
 import com.app.easyremind.util.Validation
 import kotlinx.coroutines.CancellationException
@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter
 
 class ScheduleRepository(
     private val db: AppDatabase,
-    private val reminderScheduler: ReminderScheduler,
+    private val reminderScheduler: ClassReminderScheduler,
 ) {
 
     val classesFlow: Flow<List<ClassEntity>> = db.classDao().observeAll()
